@@ -84,7 +84,7 @@ func StartHy2(configPath *C.char) C.int {
 			isRunning = false
 			runningMu.Unlock()
 		}()
-		_ = cmd.Execute()
+		cmd.Execute()
 	}()
 	return 0
 }
@@ -97,5 +97,4 @@ func StopHy2() C.int {
 	return 0
 }
 
-func main() {}
 
