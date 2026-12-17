@@ -7,6 +7,7 @@ os.environ.setdefault("GOMEMLIMIT", "180MiB")
 os.environ.setdefault("GOGC", "50")
 
 import sys
+import ssl
 import re
 import json
 import time
@@ -72,7 +73,7 @@ def http_get_text(url: str, timeout: int = 5) -> str:
 
 
 def cleanup_files(keep_sub: bool = True):
-    keep = {'sub.txt'} if keep_sub else set()
+    keep = {'sub.txt', 'cert.pem', 'private.key'} if keep_sub else set()
     if os.path.exists(runtime_dir):
         for fname in os.listdir(runtime_dir):
             if fname in keep:
@@ -153,12 +154,22 @@ def get_meta_info() -> str:
         pass
     return 'Hy2Node'
 
+def get_cert_pin_sha256(cert_path: str) -> str:
+    """读取 PEM 证书，转换为 DER 格式并计算冒号分隔的大写 SHA-256 指纹"""
+    with open(cert_path, 'r', encoding='utf-8') as f:
+        pem_data = f.read()
+    der_bytes = ssl.PEM_cert_to_DER_cert(pem_data)
+    hex_str = hashlib.sha256(der_bytes).hexdigest().upper()
+    return ':'.join(hex_str[i:i+2] for i in range(0, len(hex_str), 2))
 
-def generate_link() -> str:
+def generate_link(cert_path: str) -> str:
     ip = get_server_ip()
     isp = get_meta_info()
+    pin = get_cert_pin_sha256(cert_path)
     remark = urllib.parse.quote(f"{NAME}-{isp}" if NAME else isp)
-    link = f"hysteria2://{UUID}@{ip}:{HY2_PORT}/?sni={SNI}&insecure=1&alpn=h3&obfs=none#{remark}"
+    
+    # 规范格式：自签证书搭配 insecure=1 与 pinSHA256 双重参数，兼容 Hysteria2 / Mihomo / sing-box / Xray
+    link = f"hysteria2://{UUID}@{ip}:{HY2_PORT}/?sni={SNI}&insecure=1&pinSHA256={pin}&alpn=h3#{remark}"
     encoded = base64.b64encode(link.encode('utf-8')).decode('utf-8')
 
     os.makedirs(runtime_dir, exist_ok=True)
@@ -302,7 +313,7 @@ quic:
     time.sleep(1)
 
     # 6. 生成订阅、启动订阅服务并推送 TG
-    encoded_sub = generate_link()
+    encoded_sub = generate_link(cert_path)
     try:
         http_server = start_http_server(encoded_sub, PORT)
     except Exception as e:
