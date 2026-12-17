@@ -12,18 +12,24 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout bridge repository
         uses: actions/checkout@v4
+
+      - name: Clone official Hysteria repository
+        run: |
+          git clone --depth 1 https://github.com/HyNetworks/hysteria.git hysteria-src
+          cp bridge.go hysteria-src/app/bridge.go
 
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.22'
+          go-version: '1.26'
 
-      - name: Tidy and Build libhy2.so (amd64)
+      - name: Build libhy2.so (amd64)
+        working-directory: hysteria-src/app
         run: |
-          go mod tidy
-          CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -buildmode=c-shared -ldflags="-s -w" -o libhy2-linux-amd64.so .
+          CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -buildmode=c-shared -ldflags="-s -w" -o ../../libhy2-linux-amd64.so .
+          cd ../..
           sha256sum libhy2-linux-amd64.so > libhy2-linux-amd64.so.sha256
 
       - name: Release to GitHub Releases
@@ -35,4 +41,3 @@ jobs:
           files: |
             libhy2-linux-amd64.so
             libhy2-linux-amd64.so.sha256
-
