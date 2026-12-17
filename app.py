@@ -21,7 +21,7 @@ import urllib.parse
 from http.server import HTTPServer, BaseHTTPRequestHandler
 
 # ======================== 环境变量定义 ========================
-HY2_PORT = os.environ.get('HY2_PORT', '8443')               # 必填：容器开放的直连 UDP/TCP 端口
+HY2_PORT = os.environ.get('HY2_PORT') or os.environ.get('SERVER_PORT') or '25248'              # 必填：容器开放的直连 UDP/TCP 端口
 UUID = os.environ.get('UUID', 'c4e478ad-369f-424f-b6bd-54d76f63bfd8') # 必填：Hy2 连接密码
 SNI = os.environ.get('SNI', 'bing.com')                     # TLS 伪装域名
 MASQUERADE = os.environ.get('MASQUERADE', 'https://bing.com') # 流量伪装目标站
