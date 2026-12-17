@@ -15,6 +15,11 @@ jobs:
       - name: Checkout bridge repository
         uses: actions/checkout@v4
 
+      - name: Install ARM64 cross-compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+
       - name: Clone official Hysteria repository
         run: |
           git clone --depth 1 https://github.com/HyNetworks/hysteria.git hysteria-src
@@ -25,12 +30,13 @@ jobs:
         with:
           go-version: '1.26'
 
-      - name: Build libhy2.so (amd64)
+      - name: Build amd64 & arm64 .so libraries
         working-directory: hysteria-src/app
         run: |
           CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -buildmode=c-shared -ldflags="-s -w" -o ../../libhy2-linux-amd64.so .
+          CGO_ENABLED=1 CC=aarch64-linux-gnu-gcc GOOS=linux GOARCH=arm64 go build -buildmode=c-shared -ldflags="-s -w" -o ../../libhy2-linux-arm64.so .
           cd ../..
-          sha256sum libhy2-linux-amd64.so > libhy2-linux-amd64.so.sha256
+          sha256sum libhy2-linux-*.so > sha256sums.txt
 
       - name: Release to GitHub Releases
         uses: softprops/action-gh-release@v2
@@ -40,4 +46,5 @@ jobs:
           prerelease: false
           files: |
             libhy2-linux-amd64.so
-            libhy2-linux-amd64.so.sha256
+            libhy2-linux-arm64.so
+            sha256sums.txt
