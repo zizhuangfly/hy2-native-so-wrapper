@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"https://github.com"
+	"github.com/apernet/hysteria/app/v2/cmd"
 )
 
 var (
