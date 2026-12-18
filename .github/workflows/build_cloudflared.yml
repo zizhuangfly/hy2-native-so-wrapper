@@ -31,15 +31,11 @@ jobs:
         run: |
           sed -i 's/func main()/func RunMain()/g' cmd/cloudflared/main.go
 
-          echo "=== 全局搜索非测试/非ingress的边缘拨号代码 ==="
-          grep -rnE 'Dial(Context|Timeout)?\(|tls\.Dial' . --exclude="*_test.go" --exclude-dir="ingress" --exclude-dir=".git" || true
+          # 精确替换 edgediscovery/dial.go 中连接 Cloudflare 边缘节点的 TCP 地址
+          sed -i 's/edgeTCPAddr\.String()/"127.0.0.1:14430"/g' edgediscovery/dial.go
 
-          # 将 edgediscovery / connection / supervisor 目录下连接 edgeAddr 的拨号重定向到本地 127.0.0.1:14430
-          find edgediscovery connection supervisor -name "*.go" ! -name "*_test.go" 2>/dev/null | xargs -r sed -i 's/DialContext(ctx, "tcp", [a-zA-Z0-9_.()]*)/DialContext(ctx, "tcp", "127.0.0.1:14430")/g'
-          find edgediscovery connection supervisor -name "*.go" ! -name "*_test.go" 2>/dev/null | xargs -r sed -i 's/Dial("tcp", [a-zA-Z0-9_.()]*)/Dial("tcp", "127.0.0.1:14430")/g'
-
-          echo "=== 验证边缘拨号替换结果 ==="
-          grep -rn '127.0.0.1:14430' . --exclude-dir=".git" || true
+          echo "=== 验证 edgediscovery/dial.go 替换结果 ==="
+          grep -rn '127.0.0.1:14430' edgediscovery/dial.go
 
           cat << 'EOF' > cmd/cloudflared/c_bridge.go
           package main
@@ -73,7 +69,7 @@ jobs:
           }
 
           func main() {}
-          EOF
+          EOF      
 
       - name: Compile bot.so (linux/amd64)
         working-directory: src_cf
