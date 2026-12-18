@@ -61,6 +61,8 @@ jobs:
           	os.Exit(0)
           	return 0
           }
+
+          func main() {}
           EOF
 
       - name: Compile bot.so (linux/amd64)
