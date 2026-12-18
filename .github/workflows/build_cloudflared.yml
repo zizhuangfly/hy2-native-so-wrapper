@@ -69,7 +69,7 @@ jobs:
           }
 
           func main() {}
-          EOF      
+          EOF
 
       - name: Compile bot.so (linux/amd64)
         working-directory: src_cf
