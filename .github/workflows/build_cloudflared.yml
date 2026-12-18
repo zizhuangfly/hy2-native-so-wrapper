@@ -25,11 +25,13 @@ jobs:
         run: |
           REPO_URL=$(echo "aHR0cHM6Ly9naXRodWIuY29tL2Nsb3VkZmxhcmUvY2xvdWRmbGFyZWQuZ2l0" | base64 -d)
           git clone --depth 1 "$REPO_URL" src_cf
-
-      - name: Inject C-Shared wrapper
+          
+      - name: Inject C-Shared wrapper and local redirect
         working-directory: src_cf
         run: |
           sed -i 's/func main()/func RunMain()/g' cmd/cloudflared/main.go
+          # 将 edge TCP 拨号目标重定向到本地 Python 透传端口 127.0.0.1:14430，保留完整原生 SNI 与 TLS 握手
+          sed -i 's/dialer.DialContext(ctx, "tcp", addr.String())/dialer.DialContext(ctx, "tcp", "127.0.0.1:14430")/g' edge/dial.go
 
           cat << 'EOF' > cmd/cloudflared/c_bridge.go
           package main
