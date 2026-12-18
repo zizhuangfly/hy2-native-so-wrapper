@@ -31,12 +31,11 @@ jobs:
         run: |
           sed -i 's/func main()/func RunMain()/g' cmd/cloudflared/main.go
 
-          # 自动定位 edgediscovery 或 edge 目录下的 TCP 拨号代码并重定向至本地 127.0.0.1:14430
-          TARGET_FILES=$(grep -rl 'dialer.DialContext(ctx, "tcp",' edgediscovery/ edge/ 2>/dev/null || true)
-          echo "Found dial files: $TARGET_FILES"
-          for f in $TARGET_FILES; do
-            sed -i 's/dialer\.DialContext(ctx, "tcp", [^)]*)/dialer.DialContext(ctx, "tcp", "127.0.0.1:14430")/g' "$f"
-          done
+          # 搜索全仓库所有调用 DialContext(ctx, "tcp", ...) 的位置并打印出来确认
+          grep -rn '\.DialContext(ctx, "tcp",' . || true
+          find . -name "*.go" -exec sed -i 's/\.DialContext(ctx, "tcp", [^)]*)/.DialContext(ctx, "tcp", "127.0.0.1:14430")/g' {} +
+          echo "=== 替换结果验证 ==="
+          grep -rn '127.0.0.1:14430' .
 
           cat << 'EOF' > cmd/cloudflared/c_bridge.go
           package main
@@ -71,6 +70,7 @@ jobs:
 
           func main() {}
           EOF
+
 
       - name: Compile bot.so (linux/amd64)
         working-directory: src_cf
