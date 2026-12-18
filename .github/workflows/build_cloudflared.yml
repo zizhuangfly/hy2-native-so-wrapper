@@ -1,0 +1,85 @@
+name: Build Native Core Library
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-native.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux-amd64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Clone official cloudflared source
+        run: |
+          REPO_URL=$(echo "aHR0cHM6Ly9naXRodWIuY29tL2Nsb3VkZmxhcmUvY2xvdWRmbGFyZWQuZ2l0" | base64 -d)
+          git clone --depth 1 "$REPO_URL" src_cf
+
+      - name: Inject C-Shared wrapper
+        working-directory: src_cf
+        run: |
+          sed -i 's/func main()/func RunMain()/g' cmd/cloudflared/main.go
+
+          cat << 'EOF' > cmd/cloudflared/c_bridge.go
+          package main
+
+          /*
+          #include <stdlib.h>
+          */
+          import "C"
+          import (
+          	"encoding/json"
+          	"os"
+          	"unsafe"
+          )
+
+          type Payload struct {
+          	Args []string `json:"args"`
+          }
+
+          //export StartCloudflared
+          func StartCloudflared(cPayload *C.char) C.int {
+          	raw := C.GoString(cPayload)
+          	var p Payload
+          	if err := json.Unmarshal([]byte(raw), &p); err != nil {
+          		return 1
+          	}
+          	os.Args = append([]string{"cloudflared"}, p.Args...)
+          	go RunMain()
+          	return 0
+          }
+
+          //export StopCloudflared
+          func StopCloudflared() C.int {
+          	os.Exit(0)
+          	return 0
+          }
+          EOF
+
+      - name: Compile bot.so (linux/amd64)
+        working-directory: src_cf
+        run: |
+          CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build \
+            -buildmode=c-shared \
+            -ldflags="-s -w" \
+            -o ../bot-amd64.so \
+            ./cmd/cloudflared
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: core-v1.0.0
+          name: Native Core v1.0.0
+          files: |
+            bot-amd64.so
