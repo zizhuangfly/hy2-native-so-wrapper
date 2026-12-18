@@ -32,9 +32,8 @@ jobs:
           sed -i 's/func main()/func RunMain()/g' cmd/cloudflared/main.go
 
           echo "=== 查看 connection 目录下的拨号代码 ==="
-          grep -rn 'Dial' connection/ | grep -v '_test.go'
+          grep -rn 'Dial' connection/ | grep -v '_test.go' || true
 
-          # 仅替换 connection/ 目录下连接边缘节点的拨号地址（不碰 ingress 本地转发）
           find connection -name "*.go" ! -name "*_test.go" -exec sed -i 's/DialContext(ctx, "tcp", [a-zA-Z0-9_.]*)/DialContext(ctx, "tcp", "127.0.0.1:14430")/g' {} +
           find connection -name "*.go" ! -name "*_test.go" -exec sed -i 's/Dial("tcp", [a-zA-Z0-9_.]*)/Dial("tcp", "127.0.0.1:14430")/g' {} +
 
@@ -74,8 +73,6 @@ jobs:
 
           func main() {}
           EOF
-
-
 
       - name: Compile bot.so (linux/amd64)
         working-directory: src_cf
